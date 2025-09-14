@@ -15,6 +15,6 @@ func main() {
 	log.Info("Started ws server")
 
 	if err := wsServer.Start(); err != nil {
-		log.Error("Error with ws server: %v", err)
+		log.Errorf("Error with ws server: %v", err)
 	}
 }

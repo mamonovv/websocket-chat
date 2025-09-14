@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Websocket Chat</title>
+</head>
+<style>
+  *{
+    margin: unset;
+    padding: unset;
+    box-sizing: border-box;
+  }
+  body {
+    background-color: white;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .container {
+    border: 1px solid lightslategray;
+    background-color: beige;
+    min-width: 840px;
+    max-width: 90%;
+
+    height: 500px;
+    max-height: 90vh;
+    border-radius: 8px;
+
+    display: flex;
+    justify-content: start;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .chat {
+    background-color: azure;
+    height: calc(100% - 80px);
+    width: calc(100% - 24px);
+    border-radius: 8px;
+    color: beige;
+    margin: 10px;
+    border: 1px solid lightslategray;
+  }
+
+  .action  {
+    width: calc(100% - 24px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+
+  .action__input {
+    background-color: azure;
+    padding: 12px;
+    border: 1px solid lightslategray;
+    border-radius: 4px;
+    flex: 1 0 auto;
+  }
+
+  .action__button {
+    padding: 12px;
+    border-radius: 4px;
+    border: unset;
+    background-color: lightgreen;
+    cursor: pointer;
+    border: 1px solid lightslategray;
+  }
+
+  .action__button:hover {
+    transition: 0.1s ease-in;
+    background-color: green;
+  }
+</style>
+<body>
+  <div class="container">
+    <div class="chat"></div>
+    <div class="action">
+      <input type="text" class="action__input">
+      <button class="action__button">Send</button>
+    </div>
+  </div>
+</body>
+<script>
+  const socket = new WebSocket('ws://' + window.location.host + '/ws')
+  const chat = document.querySelector('.chat')
+  const messageInput = document.querySelector('.action__input')
+  const sendButton = document.querySelector('.action__button')
+
+  function addmessage(time, address, message, isMyMessage) {
+    const messageElement = document.createElement('div');
+
+    const addressElement = document.createElement('div');
+    addressElement.textContent = address
+
+    const timeElement = document.createElement('div')
+    timeElement.textContent = time
+
+    const textElement = document.createElement('div')
+    textElement.textContent = message
+
+    messageElement.appendChild(addressElement)
+    messageElement.appendChild(timeElement)
+    messageElement.appendChild(textElement)
+
+    chat.appendChild(messageElement)
+    chat.scrollTop = chat.scrollHeight
+  }
+
+  socket.addEventListener('message', function(event) {
+    const {time, address, message, mymessage} = JSON.parse(event.data)
+    addMessage(time, address, message, mymessage)
+  })
+
+  sendButton.addEventListener('click', function() {
+    const message = messageInput.value
+    if (!message) {
+      return
+    }
+
+    socket.send(JSON.stringify({message}))
+    messageInput.value = ''
+  })
+
+  messageInput.addEventListener('keypress', function(event) {
+    if (event.key === 'Enter') {
+      sendButton.click()
+    }
+  })
+</script>
+</html>
