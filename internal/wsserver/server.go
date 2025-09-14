@@ -1,7 +1,10 @@
 package wsserver
 
 import (
+	"net"
 	"net/http"
+	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 	log "github.com/sirupsen/logrus"
@@ -18,6 +21,9 @@ type wsServer struct {
 	mux        *http.ServeMux
 	server     *http.Server
 	wsUpgrader *websocket.Upgrader
+	wsClients  map[*websocket.Conn]struct{}
+	mutex      *sync.RWMutex
+	broadcast  chan *wsMessage
 }
 
 func New(address string) WSServer {
@@ -29,6 +35,9 @@ func New(address string) WSServer {
 			Handler: mux,
 		},
 		wsUpgrader: &websocket.Upgrader{},
+		wsClients:  map[*websocket.Conn]struct{}{},
+		mutex:      &sync.RWMutex{},
+		broadcast:  make(chan *wsMessage),
 	}
 }
 
@@ -36,6 +45,7 @@ func (ws *wsServer) Start() error {
 	ws.mux.Handle("/", http.FileServer(http.Dir(tempaltePath)))
 	ws.mux.HandleFunc("/ws", ws.wsHandler)
 	ws.mux.HandleFunc("/test", ws.testHandler)
+	go ws.writeToClientBroadcast()
 	return ws.server.ListenAndServe()
 }
 
@@ -52,5 +62,48 @@ func (ws *wsServer) wsHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Info(conn.RemoteAddr().String())
+	log.Infof("Client with address %s connected", conn.RemoteAddr().String())
+	ws.mutex.Lock()
+	ws.wsClients[conn] = struct{}{}
+	ws.mutex.Unlock()
+
+	go ws.readFromClient(conn)
+}
+
+func (ws *wsServer) readFromClient(conn *websocket.Conn) {
+	for {
+		msg := new(wsMessage)
+		if err := conn.ReadJSON(msg); err != nil {
+			log.Errorf("Error with reading from websoket: %v", err)
+			break
+		}
+
+		host, _, err := net.SplitHostPort(conn.RemoteAddr().String())
+		if err != nil {
+			log.Errorf("Error with address split: %v", err)
+		}
+
+		msg.IPAddress = host
+		msg.Time = time.Now().Format("15:04")
+		ws.broadcast <- msg
+	}
+
+	ws.mutex.Lock()
+	delete(ws.wsClients, conn)
+	ws.mutex.Unlock()
+}
+
+func (ws *wsServer) writeToClientBroadcast() {
+	for msg := range ws.broadcast {
+		ws.mutex.RLock()
+		for client := range ws.wsClients {
+			func() {
+				if err := client.WriteJSON(msg); err != nil {
+					log.Errorf("Error with writing message: %v", err)
+				}
+			}()
+
+		}
+		ws.mutex.RUnlock()
+	}
 }

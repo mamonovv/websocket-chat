@@ -41,7 +41,6 @@
     height: calc(100% - 80px);
     width: calc(100% - 24px);
     border-radius: 8px;
-    color: beige;
     margin: 10px;
     border: 1px solid lightslategray;
   }
@@ -75,6 +74,26 @@
     transition: 0.1s ease-in;
     background-color: green;
   }
+
+  .message {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 10px;
+    border: unset;
+    border-bottom: 1px solid lightslategray;
+  }
+
+  .message__address {
+    font-size: 20px;
+    font-weight: bold;
+    color: black;
+  }
+
+  .message__time {
+    color: grey;
+    text-align: end;
+  }
 </style>
 <body>
   <div class="container">
@@ -91,16 +110,20 @@
   const messageInput = document.querySelector('.action__input')
   const sendButton = document.querySelector('.action__button')
 
-  function addmessage(time, address, message, isMyMessage) {
+  function addMessage(time, address, message, isMyMessage) {
     const messageElement = document.createElement('div');
+    messageElement.classList.add('message')
 
     const addressElement = document.createElement('div');
+    addressElement.classList.add('message__address')
     addressElement.textContent = address
 
     const timeElement = document.createElement('div')
+    timeElement.classList.add('message__time')
     timeElement.textContent = time
 
     const textElement = document.createElement('div')
+    timeElement.classList.add('message__text')
     textElement.textContent = message
 
     messageElement.appendChild(addressElement)
