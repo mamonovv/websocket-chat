@@ -1,6 +1,7 @@
 package wsserver
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"sync"
@@ -16,6 +17,7 @@ const (
 
 type WSServer interface {
 	Start() error
+	Stop() error
 }
 type wsServer struct {
 	mux        *http.ServeMux
@@ -44,13 +46,24 @@ func New(address string) WSServer {
 func (ws *wsServer) Start() error {
 	ws.mux.Handle("/", http.FileServer(http.Dir(tempaltePath)))
 	ws.mux.HandleFunc("/ws", ws.wsHandler)
-	ws.mux.HandleFunc("/test", ws.testHandler)
 	go ws.writeToClientBroadcast()
 	return ws.server.ListenAndServe()
 }
 
-func (ws *wsServer) testHandler(w http.ResponseWriter, r *http.Request) {
-	w.Write([]byte("Test is successful"))
+func (ws *wsServer) Stop() error {
+	log.Info("Before ", ws.wsClients)
+	close(ws.broadcast)
+	ws.mutex.Lock()
+	for conn := range ws.wsClients {
+		if err := conn.Close(); err != nil {
+			log.Errorf("Error with closing: %v", err)
+		}
+
+		delete(ws.wsClients, conn)
+	}
+	ws.mutex.Unlock()
+	log.Info("After ", ws.wsClients)
+	return ws.server.Shutdown(context.Background())
 }
 
 func (ws *wsServer) wsHandler(w http.ResponseWriter, r *http.Request) {
@@ -73,8 +86,12 @@ func (ws *wsServer) wsHandler(w http.ResponseWriter, r *http.Request) {
 func (ws *wsServer) readFromClient(conn *websocket.Conn) {
 	for {
 		msg := new(wsMessage)
+
 		if err := conn.ReadJSON(msg); err != nil {
-			log.Errorf("Error with reading from websoket: %v", err)
+			wsError, ok := err.(*websocket.CloseError)
+			if !ok || wsError.Code != websocket.CloseGoingAway {
+				log.Errorf("Error with reading from WebSocket: %v", err)
+			}
 			break
 		}
 
